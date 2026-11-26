@@ -1,0 +1,48 @@
+name: GM24Pro - Otomatik Derle
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+
+      - name: ZIP varsa ac
+        run: |
+          ZIP=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "ZIP bulundu: $ZIP - aciliyor"
+            mkdir -p _unzipped
+            unzip -o "$ZIP" -d _unzipped
+            ROOT=$(find _unzipped -name "settings.gradle.kts" | head -n 1 | xargs dirname)
+            echo "Proje koku: $ROOT"
+            cp -r "$ROOT"/. ./ 2>/dev/null || cp -r "$ROOT"/* ./
+          else
+            echo "ZIP yok, cikarilmis dosyalarla devam"
+          fi
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: gradle
+
+      - name: Gradle kur
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: APK derle
+        run: gradle assembleDebug --stacktrace
+
+      - name: APK yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: GM24ProCamera-APK
+          path: app/build/outputs/apk/debug/*.apk
